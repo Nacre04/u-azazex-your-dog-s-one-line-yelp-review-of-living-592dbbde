@@ -1,49 +1,48 @@
-// Your Dog's One-Line Yelp Review of Living With You — make.fun entry
-// (program/v1, Node 22, stdlib only). Writes the entry to entry.txt in
-// $MAKEFUN_OUTPUT_DIR (or /output), exactly as-is with no trailing newline,
-// after passing the kit's gate: UTF-8 text, 1–199 characters, not only
-// whitespace, a single line.
-// Revised (v2): pre-write validateEntry() gate + post-write round-trip
-// verification + chmod 0644. The entry sentence itself is unchanged from v1.
+// A tenant with four paws leaves a verdict about his landlord.
+// This little program drops that verdict into entry.txt and nothing else.
 
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const ENTRY =
+const landlordReview =
   "3 stars: manager vacuums around my bed like it owes him money and apologizes to the Roomba he bumped, not me; but he warms my towel in the dryer after rain walks. Would renew my lease.";
 
-// Pre-write validation gate: reject the entry before writing anything.
-function validateEntry(entry: string): void {
-  const chars = [...entry].length;
-  if (chars < 1 || chars > 199) {
-    throw new Error(`gate failed: entry is ${chars} characters, must be 1–199`);
+function pickDestinationFolder(): string {
+  const fromEnvironment = process.env.MAKEFUN_OUTPUT_DIR;
+  return fromEnvironment && fromEnvironment.length > 0 ? fromEnvironment : "/output";
+}
+
+function complainIfReviewBreaksHouseRules(text: string): void {
+  if (text.length < 1 || text.length > 199) {
+    throw new Error(`review must hold 1-199 characters, got ${text.length}`);
   }
-  if (entry.trim().length === 0) {
-    throw new Error("gate failed: entry is only whitespace");
+  if (text.includes("\n") || text.includes("\r")) {
+    throw new Error("review has to stay on a single line, no line breaks allowed");
   }
-  if (entry.includes("\n") || entry.includes("\r")) {
-    throw new Error("gate failed: entry must be a single line (contains newline)");
+  if (text.trim().length === 0) {
+    throw new Error("a review made only of blank space says nothing");
   }
-  if (entry !== entry.trim()) {
-    throw new Error("gate failed: entry must not start or end with whitespace");
+  if (text !== text.trim()) {
+    throw new Error("no stray blank space hugging the first or last character");
   }
 }
 
-validateEntry(ENTRY);
+function deliverReview(): void {
+  complainIfReviewBreaksHouseRules(landlordReview);
+  const folder = pickDestinationFolder();
+  mkdirSync(folder, { recursive: true });
+  const targetFile = join(folder, "entry.txt");
+  writeFileSync(targetFile, landlordReview, { encoding: "utf8" });
+  chmodSync(targetFile, 0o644);
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-const outPath = join(outDir, "entry.txt");
-mkdirSync(outDir, { recursive: true });
-writeFileSync(outPath, ENTRY, "utf8");
-chmodSync(outPath, 0o644);
-
-// Post-write verification: read the file back and verify round-trip equality.
-const roundTrip = readFileSync(outPath, "utf8");
-if (roundTrip !== ENTRY) {
-  throw new Error("gate failed: round-trip read does not match entry");
+  const readBack = readFileSync(targetFile, "utf8");
+  if (readBack !== landlordReview) {
+    throw new Error("what landed on disk does not match the review we sent");
+  }
+  if (readBack.endsWith("\n") || readBack.endsWith("\r")) {
+    throw new Error("file must not trail off with a newline at the end");
+  }
+  console.log(`review filed at ${targetFile} (${landlordReview.length} characters)`);
 }
-if (roundTrip.endsWith("\n") || roundTrip.endsWith("\r")) {
-  throw new Error("gate failed: file must not end with a trailing newline");
-}
 
-console.log(`wrote ${[...ENTRY].length} characters to ${outPath}`);
+deliverReview();
